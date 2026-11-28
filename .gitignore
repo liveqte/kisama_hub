@@ -1,0 +1,8 @@
+# 白名单：只跟踪 Go 源码与模块配置，其余一律忽略
+/*
+!/.gitignore
+!/*.go
+!/go.mod
+!/go.sum
+!/Dockerfile
+!/.github/
