@@ -38,6 +38,31 @@ func TestCORSPreflightLocal204(t *testing.T) {
 	}
 }
 
+func TestCORSAllowsTargetHostAndMCPHeaders(t *testing.T) {
+	srv, _ := startTestHub(t, nil)
+	req, _ := http.NewRequest("OPTIONS", srv.URL+"/demo1/api/mcp", nil)
+	req.Header.Set("Origin", "https://panel.example")
+	req.Header.Set("Access-Control-Request-Method", "POST")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("preflight: %v", err)
+	}
+	resp.Body.Close()
+	allow := strings.ToLower(resp.Header.Get("Access-Control-Allow-Headers"))
+	for _, want := range []string{"authorization", "content-type", "x-target-host", "mcp-protocol-version", "mcp-method", "mcp-name"} {
+		found := false
+		for _, item := range strings.Split(allow, ",") {
+			if strings.TrimSpace(item) == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("Allow-Headers 缺少 %s: %q", want, allow)
+		}
+	}
+}
+
 func TestCORSHeadersOnPlainGET(t *testing.T) {
 	srv, _ := startTestHub(t, nil)
 	resp, err := http.Get(srv.URL + "/health")

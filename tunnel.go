@@ -72,7 +72,14 @@ func (h *Hub) serveTunnelConn(conn *websocket.Conn, r *http.Request) {
 		sendTunnelFrame(conn, map[string]any{"t": "ack", "ok": false, "code": "invalid_public_url", "message": pubErr})
 		return
 	}
-	code, ag := h.registry.Register(name, f.Version, f.Ports, publicURL, conn)
+	// group 可选字段（节点分组，0.6.10 起）：同 public_url 策略，非法即拒（agent 端已在配置层
+	// 告警回退，正常运维不会命中；合法空 = 根组）
+	group, groupErr := ValidateGroup(f.Group)
+	if groupErr != "" {
+		sendTunnelFrame(conn, map[string]any{"t": "ack", "ok": false, "code": "invalid_group", "message": groupErr})
+		return
+	}
+	code, ag := h.registry.Register(name, f.Version, f.Ports, publicURL, group, conn)
 	if code != "" {
 		msg := map[string]string{
 			"name_taken": "KNAME 已被活跃连接占用",
@@ -88,7 +95,7 @@ func (h *Hub) serveTunnelConn(conn *websocket.Conn, r *http.Request) {
 	defer ag.closeAllStreams()
 
 	sendTunnelFrame(conn, map[string]any{"t": "ack", "ok": true, "kname": name, "url": agentBaseURL(h, r, ag) + "/" + name})
-	log.Printf("[tunnel] agent 注册: %s version=%s ports=%v public_url=%q 远端=%s", name, f.Version, f.Ports, publicURL, clientIP(r))
+	log.Printf("[tunnel] agent 注册: %s version=%s ports=%v public_url=%q group=%q 远端=%s", name, f.Version, f.Ports, publicURL, group, clientIP(r))
 
 	// 3. 帧读循环（单 goroutine 串行消费，天然避免下行帧乱序）
 	var readErr error

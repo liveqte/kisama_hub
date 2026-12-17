@@ -6,3 +6,4 @@
 !/go.sum
 !/Dockerfile
 !/.github/
+!/UPDATE.MD

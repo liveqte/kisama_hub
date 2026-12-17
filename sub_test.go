@@ -15,21 +15,21 @@ import (
 var defaultClient = &http.Client{}
 
 func TestBuildNodeShareLink(t *testing.T) {
-	got := buildNodeShareLink("https://hub.example.com/demo1", "demo1")
+	got := buildNodeShareLink("https://hub.example.com/demo1", "demo1", "")
 	want := "kisama://node?domain=https%3A%2F%2Fhub.example.com%2Fdemo1&name=demo1"
 	if got != want {
 		t.Errorf("link = %q, want %q", got, want)
 	}
 	// '+' 必须转 %2B（面板解析不做 '+'→空格）
-	if got := buildNodeShareLink("http://127.0.0.1:8080/a+b", "a+b"); !strings.Contains(got, "a%2Bb") {
+	if got := buildNodeShareLink("http://127.0.0.1:8080/a+b", "a+b", ""); !strings.Contains(got, "a%2Bb") {
 		t.Errorf("'+' 应转义为 %%2B: %q", got)
 	}
 }
 
 func TestSubTextAndJSON(t *testing.T) {
 	srv, hub := startTestHub(t, nil)
-	hub.registry.Register("demo1", "0.6.5-python", []int{7788}, "", nil)
-	hub.registry.Register("demo2", "0.6.5-js", nil, "", nil)
+	hub.registry.Register("demo1", "0.6.5-python", []int{7788}, "", "", nil)
+	hub.registry.Register("demo2", "0.6.5-js", nil, "", "", nil)
 
 	// 文本订阅：每行一条链接，按 kname 排序
 	resp, err := httpGet(srv.URL + "/sub")

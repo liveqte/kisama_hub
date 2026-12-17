@@ -1,6 +1,6 @@
 package main
 
-// protocol.go — 隧道帧协议（docs/API.MD 十九 同源契约）
+// protocol.go — 隧道帧协议（docs/API.MD 十二 同源契约）
 //
 // 单一 JSON 文本帧承载全部消息类型：register/ack/ping/pong（隧道控制）、
 // req/res/err（HTTP 中继）、ws_open/ws_ack/ws_data/ws_close（终端 WS 流多路复用）。
@@ -23,6 +23,7 @@ type frame struct {
 	Version   string `json:"version"`
 	Ports     []int  `json:"ports"`
 	PublicURL string `json:"public_url,omitempty"` // 可选: agent 上报的公网基址修正值 (0.6.6 续批)
+	Group     string `json:"group,omitempty"`      // 可选: agent 上报的节点分组 (0.6.10 起；空=根组，仅订阅视图组织)
 
 	// ack
 	OK      bool   `json:"ok"`

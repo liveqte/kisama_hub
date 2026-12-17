@@ -2,7 +2,7 @@ package main
 
 // registry.go — KNAME → agent 连接注册表（纯内存，hub 重启后 agent 自动重连重注册）。
 //
-// 抢占规则（docs/API.MD 十九）：槽位空闲（旧连接已断并注销）才可注册；
+// 抢占规则（docs/API.MD 十二）：槽位空闲（旧连接已断并注销）才可注册；
 // 活跃连接在位 → name_taken，杜绝抢名战争；进程重启后旧 WS 已死可自然重占。
 
 import (
@@ -60,12 +60,32 @@ func ValidatePublicURL(raw string) (string, string) {
 	return u, ""
 }
 
+// groupRe 限定节点分组字符（小写字母/数字/连字符，1-63 字符，首位字母或数字）。
+var groupRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+
+// ValidateGroup 校验并归一化 agent 注册帧的 group 可选字段（节点分组，0.6.10 起；
+// 仅 /sub 订阅视图组织用，不是访问控制——hub 公开无认证，任何人都可按任意组名拉订阅）。
+// 返回归一化值与错误信息（空串=合法；空值=合法缺省，条目挂根组）。
+// 非法即拒（invalid_group）：与 public_url 同策略，hub 是帧校验的最后一道；
+// agent 端已在配置层回退，正常运维不会命中。
+func ValidateGroup(raw string) (string, string) {
+	g := strings.ToLower(strings.TrimSpace(raw))
+	if g == "" {
+		return "", ""
+	}
+	if !groupRe.MatchString(g) {
+		return "", fmt.Sprintf("group %q 非法: 限 1-63 字符小写字母/数字/连字符, 首位字母或数字", g)
+	}
+	return g, ""
+}
+
 // Agent 是一条已注册的隧道连接与其元数据。
 type Agent struct {
 	KName        string
 	Version      string
 	Ports        []int  // agent 注册时上报的 KHUB_PORTS 暴露端口（页面展示用）
 	PublicURL    string // agent 注册时上报的公网基址修正值（订阅/页面/ack url 优先用它；HUB_BASE_PATH 非空时须以 /<前缀> 结尾才生效；空/不生效=按 hub 推导）
+	Group        string // agent 注册时上报的节点分组（订阅 ?group= 过滤与页面展示用；空=根组）
 	RegisteredAt time.Time
 	relayCount   atomic.Int64
 	lastSeenNano atomic.Int64 // 最近一次收到任意隧道帧（unix nano，读循环单写/快照多读）
@@ -176,7 +196,7 @@ func NewRegistry(limit int) *Registry {
 }
 
 // Register 注册一条新隧道；返回错误码（""=成功），与 ack 帧的 code 字段一一对应。
-func (r *Registry) Register(name, version string, ports []int, publicURL string, conn *websocket.Conn) (string, *Agent) {
+func (r *Registry) Register(name, version string, ports []int, publicURL, group string, conn *websocket.Conn) (string, *Agent) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if _, exists := r.agents[name]; exists {
@@ -190,6 +210,7 @@ func (r *Registry) Register(name, version string, ports []int, publicURL string,
 		Version:      version,
 		Ports:        ports,
 		PublicURL:    publicURL,
+		Group:        group,
 		RegisteredAt: time.Now(),
 		conn:         conn,
 		pending:      map[int64]chan *frame{},

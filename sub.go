@@ -22,13 +22,18 @@ import (
 	"time"
 )
 
-// buildNodeShareLink 生成单条 node 连接串。
-func buildNodeShareLink(domain, name string) string {
+// buildNodeShareLink 生成单条 node 连接串（group 非空时追加 &group=<enc>，0.6.10 起；
+// 旧版面板对未知参数静默忽略，零破坏）。
+func buildNodeShareLink(domain, name, group string) string {
 	var b strings.Builder
 	b.WriteString("kisama://node?domain=")
 	b.WriteString(encodeURIComponent(domain))
 	b.WriteString("&name=")
 	b.WriteString(encodeURIComponent(name))
+	if group != "" {
+		b.WriteString("&group=")
+		b.WriteString(encodeURIComponent(group))
+	}
 	return b.String()
 }
 
@@ -85,20 +90,42 @@ func (h *Hub) reportedPublicURLUsable(publicURL string) bool {
 	return strings.HasSuffix(u.Path, "/"+h.cfg.BasePath)
 }
 
+// filterAgentsByGroup 按节点分组过滤快照（want 已归一化；空 = 仅根组）。
+func filterAgentsByGroup(agents []*Agent, want string) []*Agent {
+	out := make([]*Agent, 0, len(agents))
+	for _, a := range agents {
+		if a.Group == want {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 func (h *Hub) handleSub(w http.ResponseWriter, r *http.Request) {
 	agents := h.registry.Snapshot()
 	sort.Slice(agents, func(i, j int) bool { return agents[i].KName < agents[j].KName })
 
+	// ?group= 过滤（0.6.10 起）：名=仅该组（归一化后精确匹配）、空值=仅根组（无组 agent）、
+	// 不带参数=全量（现网订阅零影响）；text 与 format=json 两形态共用同一过滤结果
+	if r.URL.Query().Has("group") {
+		want := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("group")))
+		agents = filterAgentsByGroup(agents, want)
+	}
+
 	if r.URL.Query().Get("format") == "json" {
 		nodes := make([]map[string]any, 0, len(agents))
 		for _, a := range agents {
-			nodes = append(nodes, map[string]any{
+			node := map[string]any{
 				"id":        "hub-" + a.KName,
 				"name":      a.KName,
 				"domain":    agentBaseURL(h, r, a) + "/" + a.KName,
 				"createdAt": a.RegisteredAt.UTC().Format(time.RFC3339),
 				"updatedAt": a.lastSeen().UTC().Format(time.RFC3339),
-			})
+			}
+			if a.Group != "" {
+				node["group"] = a.Group
+			}
+			nodes = append(nodes, node)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -111,7 +138,7 @@ func (h *Hub) handleSub(w http.ResponseWriter, r *http.Request) {
 
 	var lines []string
 	for _, a := range agents {
-		lines = append(lines, buildNodeShareLink(agentBaseURL(h, r, a)+"/"+a.KName, a.KName))
+		lines = append(lines, buildNodeShareLink(agentBaseURL(h, r, a)+"/"+a.KName, a.KName, a.Group))
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte(strings.Join(lines, "\n")))

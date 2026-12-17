@@ -35,7 +35,7 @@ import (
 var corsHeaders = map[string]string{
 	"Access-Control-Allow-Origin":   "*",
 	"Access-Control-Allow-Methods":  "GET, POST, OPTIONS, PUT, DELETE, HEAD",
-	"Access-Control-Allow-Headers":  "authorization, DNT, User-Agent, X-Requested-With, If-Modified-Since, If-Match, If-None-Match, Cache-Control, Content-Type, Range, x-nonce, x-timestamp, x-auth-token, x-aes-encrypted, x-dl-enc, x-file-path, x-file-name, x-chunk-id, x-total-chunks",
+	"Access-Control-Allow-Headers":  "authorization, DNT, User-Agent, X-Requested-With, If-Modified-Since, If-Match, If-None-Match, Cache-Control, Content-Type, Range, x-nonce, x-timestamp, x-auth-token, x-aes-encrypted, x-dl-enc, x-file-path, x-file-name, x-chunk-id, x-total-chunks, x-target-host, MCP-Protocol-Version, Mcp-Method, Mcp-Name",
 	"Access-Control-Expose-Headers": "ETag, Location, x-encrypted, x-agent-version, x-file-size, x-original-path",
 }
 

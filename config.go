@@ -14,7 +14,7 @@ import (
 )
 
 // HubVersion 是 kisama-hub 自身的版本号（独立于 Kisama_agent 各端 AGENT_VERSION）。
-const HubVersion = "0.0.1"
+const HubVersion = "0.0.2"
 
 type Config struct {
 	Port         int           // HUB_PORT 监听端口

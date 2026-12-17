@@ -54,6 +54,9 @@ func (h *Hub) handleAgentsJSON(w http.ResponseWriter, r *http.Request) {
 		if h.reportedPublicURLUsable(a.PublicURL) {
 			item["public_url"] = a.PublicURL // additive: 上报值实际生效时才输出（标示 url 来源）
 		}
+		if a.Group != "" {
+			item["group"] = a.Group // additive: 节点分组非空时才输出（0.6.10 起；空=根组）
+		}
 		items = append(items, item)
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -136,7 +139,7 @@ const agentsHTML = `<!DOCTYPE html>
   </div>
   <table>
     <thead><tr>
-      <th>KNAME</th><th>版本</th><th>端口入口</th><th>中继 URL</th>
+      <th>KNAME</th><th>分组</th><th>版本</th><th>端口入口</th><th>中继 URL</th>
       <th>注册时间</th><th>最近心跳</th><th>中继计数</th><th>连接串</th>
     </tr></thead>
     <tbody id="rows"></tbody>
@@ -164,6 +167,7 @@ async function refresh(){
     data.agents.forEach(function(a){
       var tr = document.createElement('tr');
       tr.appendChild(el('td', a.kname));
+      tr.appendChild(el('td', a.group || '-'));
       tr.appendChild(el('td', a.version || '-'));
       var tdPorts = document.createElement('td');
       (a.ports || []).forEach(function(p, i){
@@ -182,6 +186,7 @@ async function refresh(){
       tr.appendChild(el('td', String(a.relay_count)));
       var tdLink = document.createElement('td');
       var share = 'kisama://node?domain=' + encodeURIComponent(a.url) + '&name=' + encodeURIComponent(a.kname);
+      if (a.group) share += '&group=' + encodeURIComponent(a.group);
       var btn = el('button', '复制');
       btn.className = 'copy';
       btn.onclick = function(){
